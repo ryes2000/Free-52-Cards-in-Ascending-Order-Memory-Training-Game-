@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Card Game</title>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+    }
+
+    #game {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .card {
+      width: 60px;
+      height: 90px;
+      perspective: 1000px;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.5s;
+      transform-style: preserve-3d;
+    }
+
+    .card.flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 60px;
+      height: 90px;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid black;
+      border-radius: 6px;
+      font-size: 20px;
+    }
+
+    .card-front { background: lightgray; }
+
+    .card-back {
+      background: white;
+      transform: rotateY(180deg);
+    }
+  </style>
+
+</head>
+<body>
+
+<h1>Memory Card Game</h1>
+
+<div id="instructions">
+  <p>Click Begin Game to start.</p>
+  <p>Watch the cards, then click in order: 2 → 3 → … → Ace.</p>
+  <p>2 wins = add a card. 2 mistakes = lose a card.</p>
+</div>
+
+<button id="beginBtn">Begin Game</button>
+
+<div id="score"></div>
+<div id="game"></div>
+
+<script>
+let numCards = 5;
+let currentSuit = 1;
+let sequence = [];
+let playerIndex = 0;
+let mistakes = 0;
+let successes = 0;
+let isPlayerTurn = false;
+
+const suitSymbols = ["♣","♥","♠","♦"];
+const suits = Array.from({length:4},()=>Array.from({length:13},(_,i)=>i+2));
+
+function shuffle(a){ return a.sort(()=>Math.random()-0.5); }
+
+function updateScore(){
+  document.getElementById("score").textContent =
+    `Suit: ${suitSymbols[currentSuit-1]} | Cards: ${numCards}`;
+}
+
+function startRound(newSeq=true){
+  updateScore();
+  playerIndex=0;
+  isPlayerTurn=false;
+
+  document.querySelectorAll(".card").forEach(c=>{
+    c.classList.remove("flipped");
+  });
+
+  setTimeout(()=>{
+
+    if(newSeq){
+      sequence = suits[currentSuit-1].slice(0,numCards);
+      mistakes=0;
+    }
+
+    const display = shuffle([...sequence]);
+    const game = document.getElementById("game");
+    game.innerHTML="";
+
+    display.forEach(v=>{
+      const c=document.createElement("div");
+      c.className="card";
+
+      const inner=document.createElement("div");
+      inner.className="card-inner";
+
+      const f=document.createElement("div");
+      f.className="card-front";
+      f.textContent="?";
+
+      const b=document.createElement("div");
+      b.className="card-back";
+
+      let d=v;
+      if(v===11)d="J";
+      if(v===12)d="Q";
+      if(v===13)d="K";
+      if(v===14)d="A";
+
+      b.textContent=d+suitSymbols[currentSuit-1];
+
+      inner.appendChild(f);
+      inner.appendChild(b);
+      c.appendChild(inner);
+
+      c.dataset.value=v;
+      c.used=false;
+
+      c.onclick=()=>{ if(isPlayerTurn) clickCard(c); };
+
+      game.appendChild(c);
+    });
+
+    reveal(display);
+
+  },1000);
+}
+
+function reveal(display){
+  const cards=[...document.querySelectorAll(".card")];
+  let i=0;
+
+  function next(){
+    if(i>=display.length){
+      isPlayerTurn=true;
+      return;
+    }
+
+    const card = cards.find(c=>parseInt(c.dataset.value)===display[i] && !c.used);
+
+    if(card){
+      card.used=true;
+      card.classList.add("flipped");
+
+      setTimeout(()=>{
+        card.classList.remove("flipped");
+        i++;
+        setTimeout(next,200);
+      },2000);
+    } else {
+      i++;
+      next();
+    }
+  }
+
+  next();
+}
+
+function clickCard(card){
+  const v=parseInt(card.dataset.value);
+
+  if(v===sequence[playerIndex]){
+    card.classList.add("flipped");
+    playerIndex++;
+
+    if(playerIndex===sequence.length){
+      isPlayerTurn=false;
+      successes++;
+      mistakes=0;
+      nextRound();
+    }
+
+  } else {
+    isPlayerTurn=false;
+    successes=0;
+    mistakes++;
+
+    if(mistakes<2){
+      setTimeout(()=>startRound(false),1000);
+    } else {
+      mistakes=0;
+      if(numCards>5) numCards--;
+      setTimeout(()=>startRound(true),1000);
+    }
+  }
+}
+
+function nextRound(){
+  if(successes<2){
+    setTimeout(()=>startRound(true),1000);
+    return;
+  }
+
+  successes=0;
+
+  if(numCards<13){
+    numCards++;
+    setTimeout(()=>startRound(true),1000);
+
+  } else if(currentSuit<4){
+    alert("🎉 Completed a suit!");
+    currentSuit++;
+    numCards=5;
+    startRound(true);
+
+  } else {
+    alert("🎉 You mastered the game!");
+    currentSuit=1;
+    numCards=5;
+    startRound(true);
+  }
+}
+
+document.getElementById("beginBtn").onclick = function(){
+  startRound(true);
+};
+</script>
+
+</body>
+</html>
